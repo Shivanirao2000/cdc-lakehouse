@@ -1,0 +1,24 @@
+{
+  "name": "postgres-cdc-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "lakehouse_user",
+    "database.password": "XhB1WrRFTPur2IuhmeMK",
+    "database.dbname": "lakehouse",
+    "database.server.name": "pgserver",
+    "slot.name": "debezium_slot",
+    "publication.name": "debezium_pub",
+    "plugin.name": "pgoutput",
+    "table.include.list": "public.customers,public.products,public.orders,public.order_items,public.payments,public.shipments",
+    "transforms": "unwrap",
+    "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
+    "transforms.unwrap.add.fields": "op,ts_ms,source.table,source.txId,source.lsn",
+    "transforms.unwrap.delete.handling.mode": "rewrite",
+    "transforms.unwrap.drop.tombstones": "false",
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "topic.prefix": "cdc"
+  }
+}

@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lakehouse Analytics Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f1117;
+      --card:     #1a1d27;
+      --border:   #2a2d3a;
+      --text:     #f1f5f9;
+      --muted:    #64748b;
+      --accent:   #4f8ef7;
+      --accent2:  #6feaff;
+      --green:    #22c55e;
+      --yellow:   #eab308;
+      --orange:   #f97316;
+      --red:      #ef4444;
+      --purple:   #a78bfa;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      font-size: 13px;
+      min-height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────────────── */
+    .sidebar {
+      width: 244px;
+      min-width: 244px;
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 4px;
+    }
+    .logo-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+    .logo-name { font-weight: 700; font-size: 14px; }
+    .logo-sub  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .kpi-cards { display: flex; flex-direction: column; gap: 10px; }
+
+    .kpi-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: default;
+      transition: border-color .18s;
+    }
+    .kpi-card:hover { border-color: var(--accent); }
+
+    .kpi-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+    .kpi-value {
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -.02em;
+      line-height: 1;
+    }
+    .kpi-delta {
+      font-size: 11px;
+      margin-top: 6px;
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .kpi-delta.neg { color: var(--red); }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .sidebar-footer strong { color: var(--text); font-weight: 600; }
+
+    /* ── Main ────────────────────────────────────────────────────────── */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .topbar-title { font-size: 15px; font-weight: 700; }
+    .topbar-sub   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 14px;
+      background: rgba(79,142,247,.1);
+      border: 1px solid rgba(79,142,247,.3);
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: blink 2s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    .charts-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+    }
+
+    /* 3-column grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .col2 { grid-column: span 2; }
+    .col3 { grid-column: span 3; }
+
+    /* ── Chart cards ─────────────────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 13px; font-weight: 700; }
+    .card-sub   { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .canvas-wrap { position: relative; }
+
+    /* ── Funnel ──────────────────────────────────────────────────────── */
+    .funnel { display: flex; flex-direction: column; gap: 11px; }
+
+    .f-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 42px 52px;
+      align-items: center;
+      gap: 10px;
+    }
+    .f-name { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .f-track {
+      height: 26px;
+      background: rgba(255,255,255,.04);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .f-fill {
+      height: 100%;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      padding-left: 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255,255,255,.8);
+      transition: width 1.2s cubic-bezier(.4,0,.2,1);
+    }
+    .f-count { font-size: 12px; color: var(--muted); }
+    .f-pct   { font-size: 12px; font-weight: 700; text-align: right; }
+
+    /* ── Cohort table ────────────────────────────────────────────────── */
+    .cohort-wrap { overflow-x: auto; }
+
+    table.cohort {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 4px;
+      font-size: 12px;
+    }
+    table.cohort thead th {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 4px 8px;
+      text-align: center;
+    }
+    table.cohort thead th:first-child { text-align: left; }
+    table.cohort tbody td {
+      padding: 9px 6px;
+      text-align: center;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 12px;
+      min-width: 52px;
+    }
+    table.cohort tbody td:first-child {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      min-width: 72px;
+      background: transparent !important;
+    }
+    table.cohort tbody td.na {
+      color: var(--border);
+      font-weight: 400;
+      background: transparent !important;
+    }
+
+    /* ── Responsive ──────────────────────────────────────────────────── */
+    @media (max-width: 1140px) {
+      .grid { grid-template-columns: repeat(2,1fr); }
+      .col2, .col3 { grid-column: span 2; }
+    }
+    @media (max-width: 720px) {
+      body { overflow: auto; }
+      .sidebar { display: none; }
+      .main { overflow: auto; }
+      .grid { grid-template-columns: 1fr; }
+      .col2, .col3 { grid-column: span 1; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════ SIDEBAR ══════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    <div>
+      <div class="logo-name">Lakehouse</div>
+      <div class="logo-sub">Analytics Platform</div>
+    </div>
+  </div>
+
+  <div class="section-label">KPIs — May 2026</div>
+
+  <div class="kpi-cards">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Revenue MTD</div>
+      <div class="kpi-value">$284,392</div>
+      <div class="kpi-delta">↑ +12.4% vs last month</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Customers</div>
+      <div class="kpi-value">487</div>
+      <div class="kpi-delta">↑ +31 new this month</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value">$127.50</div>
+      <div class="kpi-delta">↑ +$8.20 vs last month</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Repeat Customer Rate</div>
+      <div class="kpi-value">34.2%</div>
+      <div class="kpi-delta neg">↓ −1.1% vs last month</div>
+    </div>
+  </div>
+
+  <div class="sidebar-footer">
+    Last refreshed<br>
+    <strong id="ts"></strong>
+  </div>
+</aside>
+
+<!-- ══════════════════════════ MAIN ═════════════════════════════════════ -->
+<main class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">Analytics Overview</div>
+      <div class="topbar-sub">CDC Lakehouse · Medallion Architecture · May 2026</div>
+    </div>
+    <div class="live-badge"><span class="pulse"></span> Live Pipeline</div>
+  </div>
+
+  <div class="charts-area">
+    <div class="grid">
+
+      <!-- 1 · Daily Revenue line (2/3) + LTV donut (1/3) -->
+      <div class="card col2">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Daily Revenue — Last 30 Days</div>
+            <div class="card-sub">Delivered orders · completed payments only</div>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:210px">
+          <canvas id="revenueChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Customer LTV Distribution</div>
+            <div class="card-sub">487 active customers</div>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:210px">
+          <canvas id="ltvChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 2 · Top 10 Products (full width) -->
+      <div class="card col3">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Top 10 Products by Revenue</div>
+            <div class="card-sub">Delivered orders · all time</div>
+          </div>
+        </div>
+        <div class="canvas-wrap" style="height:256px">
+          <canvas id="productsChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 3 · Funnel (1/3) -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Order Conversion Funnel</div>
+            <div class="card-sub">1,000 total orders · all time</div>
+          </div>
+        </div>
+        <div class="funnel" id="funnel"></div>
+      </div>
+
+      <!-- 4 · Cohort retention (2/3) -->
+      <div class="card col2">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Monthly Cohort Retention</div>
+            <div class="card-sub">% of cohort placing ≥1 order each month after acquisition</div>
+          </div>
+        </div>
+        <div class="cohort-wrap">
+          <table class="cohort" id="cohortTable"></table>
+        </div>
+      </div>
+
+    </div><!-- /grid -->
+  </div><!-- /charts-area -->
+</main>
+
+<script>
+/* ── Global defaults ───────────────────────────────────────────────────── */
+Chart.defaults.color          = '#64748b';
+Chart.defaults.borderColor    = '#2a2d3a';
+Chart.defaults.font.family    = "system-ui,-apple-system,'Segoe UI',sans-serif";
+Chart.defaults.font.size      = 11;
+Chart.defaults.animation      = { duration: 900, easing: 'easeOutQuart' };
+
+const C = {
+  accent:  '#4f8ef7',
+  accent2: '#6feaff',
+  green:   '#22c55e',
+  yellow:  '#eab308',
+  orange:  '#f97316',
+  red:     '#ef4444',
+  purple:  '#a78bfa',
+  border:  '#2a2d3a',
+  card:    '#1a1d27',
+};
+
+const tooltip = {
+  backgroundColor: '#1a1d27',
+  borderColor: '#2a2d3a',
+  borderWidth: 1,
+  titleColor: '#f1f5f9',
+  bodyColor: '#94a3b8',
+  padding: 10,
+  cornerRadius: 8,
+};
+
+/* ── Timestamp ─────────────────────────────────────────────────────────── */
+document.getElementById('ts').textContent =
+  new Date().toLocaleString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. LINE CHART — Daily Revenue
+══════════════════════════════════════════════════════════════════════════ */
+{
+  // 30 days ending today, upward trend with weekend dips
+  const labels = [];
+  const anchor = new Date('2026-04-25');
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(anchor);
+    d.setDate(anchor.getDate() + i);
+    labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  }
+
+  // Mon-Fri trend ~5k→15k; Sat-Sun ~60% of weekday
+  const data = [
+    5200,  6100,  7300,  8100,  8800,  5900,  5400,  // week 1
+    8400,  9100, 10200, 10900, 11500,  7500,  7000,  // week 2
+   10500, 11200, 12100, 12800, 13400,  9100,  8700,  // week 3
+   12300, 13100, 13800, 14200, 14900, 10600, 10200,  // week 4
+   13800, 14200,                                       // last 2
+  ];
+
+  const ctx = document.getElementById('revenueChart').getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 210);
+  grad.addColorStop(0, 'rgba(79,142,247,.30)');
+  grad.addColorStop(1, 'rgba(79,142,247,0)');
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        borderColor: C.accent,
+        backgroundColor: grad,
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHoverBackgroundColor: C.accent,
+        tension: 0.42,
+        fill: true,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...tooltip,
+          callbacks: { label: c => '  $' + c.parsed.y.toLocaleString() },
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { maxTicksLimit: 8, maxRotation: 0 },
+        },
+        y: {
+          grid: { color: C.border },
+          ticks: { callback: v => '$' + (v / 1000).toFixed(0) + 'k' },
+        },
+      },
+    },
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. DONUT — Customer LTV
+══════════════════════════════════════════════════════════════════════════ */
+{
+  new Chart(document.getElementById('ltvChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Low', 'Mid', 'High', 'VIP'],
+      datasets: [{
+        data: [142, 198, 112, 35],
+        backgroundColor: [C.red, C.yellow, C.accent, C.purple],
+        borderColor: C.card,
+        borderWidth: 4,
+        hoverOffset: 8,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '66%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: {
+            padding: 14,
+            usePointStyle: true,
+            pointStyleWidth: 8,
+            font: { size: 11 },
+          },
+        },
+        tooltip: {
+          ...tooltip,
+          callbacks: {
+            label: c => `  ${c.label}: ${c.parsed} customers`,
+          },
+        },
+      },
+    },
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. HORIZONTAL BAR — Top 10 Products
+══════════════════════════════════════════════════════════════════════════ */
+{
+  const products = [
+    'Wireless Headphones Pro',
+    'Smart Watch Series X',
+    'Laptop Stand Deluxe',
+    'Mechanical Keyboard',
+    'USB-C Hub 7-in-1',
+    'LED Desk Lamp Smart',
+    'Webcam HD 4K',
+    'Mouse Pad XXL',
+    'Cable Organizer Kit',
+    'Screen Cleaner Set',
+  ];
+  const revenues = [45200, 38700, 32100, 27800, 23400, 19200, 15600, 12400, 10100, 8300];
+
+  // Fade from solid accent to a dimmer shade over 10 bars
+  const colors = revenues.map((_, i) =>
+    `rgba(79,142,247,${(1 - i * 0.065).toFixed(2)})`
+  );
+
+  new Chart(document.getElementById('productsChart'), {
+    type: 'bar',
+    data: {
+      labels: products,
+      datasets: [{
+        data: revenues,
+        backgroundColor: colors,
+        borderRadius: 5,
+        borderSkipped: false,
+      }],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...tooltip,
+          callbacks: { label: c => '  $' + c.parsed.x.toLocaleString() },
+        },
+      },
+      scales: {
+        x: {
+          grid: { color: C.border },
+          ticks: { callback: v => '$' + (v / 1000).toFixed(0) + 'k' },
+        },
+        y: {
+          grid: { display: false },
+          ticks: { font: { size: 11 } },
+        },
+      },
+    },
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. FUNNEL — Order Conversion (CSS bars)
+══════════════════════════════════════════════════════════════════════════ */
+{
+  const stages = [
+    { name: 'Pending',    count: 1000, pct: 100.0, color: C.accent  },
+    { name: 'Processing', count:  820, pct:  82.0, color: C.accent2 },
+    { name: 'Shipped',    count:  710, pct:  71.0, color: C.green   },
+    { name: 'Delivered',  count:  634, pct:  63.4, color: C.purple  },
+    { name: 'Cancelled',  count:   89, pct:   8.9, color: C.red     },
+  ];
+
+  const container = document.getElementById('funnel');
+  stages.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'f-row';
+    row.innerHTML = `
+      <div class="f-name">${s.name}</div>
+      <div class="f-track">
+        <div class="f-fill" style="width:0%;background:${s.color}26;border-left:3px solid ${s.color};"
+             data-target="${s.pct}">
+        </div>
+      </div>
+      <div class="f-count">${s.count.toLocaleString()}</div>
+      <div class="f-pct" style="color:${s.color}">${s.pct}%</div>
+    `;
+    container.appendChild(row);
+  });
+
+  // Animate bars in after a brief delay
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.querySelectorAll('.f-fill').forEach(el => {
+        el.style.width = el.dataset.target + '%';
+      });
+    });
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. COHORT RETENTION — HTML heatmap table
+══════════════════════════════════════════════════════════════════════════ */
+{
+  const cohorts = ['Jan 2026','Feb 2026','Mar 2026','Apr 2026','May 2026','Jun 2026'];
+
+  // [cohort][period 0-5]; null = not yet available
+  const rates = [
+    [100, 72, 58, 45, 38, 31],
+    [100, 68, 54, 42, 35, null],
+    [100, 71, 55, 43, null, null],
+    [100, 69, 52, null, null, null],
+    [100, 74, null, null, null, null],
+    [100, null, null, null, null, null],
+  ];
+
+  // Map a retention % to background + foreground colours
+  function palette(v) {
+    if (v === null)  return { bg: 'transparent',              fg: '' };
+    if (v === 100)   return { bg: 'rgba(79,142,247,.30)',     fg: '#93c5fd' };
+    if (v >= 65)     return { bg: 'rgba(34,197,94,.28)',      fg: '#4ade80' };
+    if (v >= 45)     return { bg: 'rgba(234,179,8,.25)',      fg: '#fde047' };
+    if (v >= 25)     return { bg: 'rgba(249,115,22,.25)',     fg: '#fb923c' };
+    return               { bg: 'rgba(239,68,68,.25)',     fg: '#f87171' };
+  }
+
+  const table = document.getElementById('cohortTable');
+
+  // thead
+  const thead = table.createTHead();
+  const hrow  = thead.insertRow();
+  ['Cohort', 'M+0', 'M+1', 'M+2', 'M+3', 'M+4', 'M+5'].forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    hrow.appendChild(th);
+  });
+
+  // tbody
+  const tbody = table.createTBody();
+  cohorts.forEach((label, ri) => {
+    const tr = tbody.insertRow();
+
+    const lbl = tr.insertCell();
+    lbl.textContent = label;
+
+    rates[ri].forEach(v => {
+      const td = tr.insertCell();
+      if (v === null) {
+        td.textContent = '—';
+        td.className = 'na';
+      } else {
+        const { bg, fg } = palette(v);
+        td.textContent = v + '%';
+        td.style.background = bg;
+        td.style.color = fg;
+      }
+    });
+  });
+
+  // Legend
+  const legend = document.createElement('div');
+  legend.style.cssText = 'display:flex;gap:14px;margin-top:14px;flex-wrap:wrap;';
+  [
+    { label: 'Baseline (100%)',  bg: 'rgba(79,142,247,.30)',  fg: '#93c5fd' },
+    { label: '65 – 99%',        bg: 'rgba(34,197,94,.28)',   fg: '#4ade80' },
+    { label: '45 – 64%',        bg: 'rgba(234,179,8,.25)',   fg: '#fde047' },
+    { label: '25 – 44%',        bg: 'rgba(249,115,22,.25)',  fg: '#fb923c' },
+    { label: '< 25%',           bg: 'rgba(239,68,68,.25)',   fg: '#f87171' },
+  ].forEach(({ label, bg, fg }) => {
+    legend.innerHTML +=
+      `<span style="display:flex;align-items:center;gap:5px;font-size:10px;color:#64748b">
+         <span style="width:12px;height:12px;border-radius:3px;background:${bg};display:inline-block;flex-shrink:0;"></span>
+         <span style="color:${fg}">${label}</span>
+       </span>`;
+  });
+  document.querySelector('.cohort-wrap').appendChild(legend);
+}
+</script>
+</body>
+</html>
