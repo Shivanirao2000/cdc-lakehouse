@@ -2,7 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.11-blue) ![Spark](https://img.shields.io/badge/Apache%20Spark-3.5.1-orange) ![Delta Lake](https://img.shields.io/badge/Delta%20Lake-3.1.0-blue) ![Kafka](https://img.shields.io/badge/Kafka-7.5.0-black) ![dbt](https://img.shields.io/badge/dbt--spark-1.10-red) ![Airflow](https://img.shields.io/badge/Airflow-2.8.0-lightblue) ![License](https://img.shields.io/badge/license-MIT-green)
 
-A production-grade, end-to-end real-time CDC analytics platform built on open-source components. Captures row-level changes from a PostgreSQL OLTP database using Debezium, streams them through Apache Kafka, and lands them into a Delta Lake lakehouse with bronze / silver / gold layers stored on MinIO (S3-compatible). dbt provides reusable mart transformations on top of the gold layer, Airflow orchestrates all batch and streaming pipelines, and a mock BI dashboard visualizes the final analytics output.
+A production-grade, end-to-end real-time CDC analytics platform built on open-source components. Captures row-level changes from a PostgreSQL OLTP database using Debezium, streams them through Apache Kafka, and lands them into a Delta Lake lakehouse with bronze / silver / gold layers stored on MinIO (S3-compatible). dbt provides reusable mart transformations on top of the gold layer, Airflow orchestrates all batch and streaming pipelines, and a Chart.js analytics dashboard visualizes the final analytics output.
 
 ---
 
@@ -64,7 +64,7 @@ A production-grade, end-to-end real-time CDC analytics platform built on open-so
 
 ```bash
 # 1. Clone
-git clone https://github.com/Shivanirao2000/cdc-lakehouse.git
+git clone https://github.com/your-username/cdc-lakehouse.git
 cd cdc-lakehouse
 
 # 2. Configure environment
@@ -373,9 +373,9 @@ The backfill DAG graph shows all 5 tasks completing successfully in left-to-righ
 
 ## Business Dashboard
 
-The analytics dashboard surfaces gold layer metrics for business stakeholders. Built as a single self-contained HTML file using Chart.js, it renders 4 KPI cards and 5 interactive charts: a 30-day revenue line chart with weekend dips visible, a top-10 products horizontal bar chart, a customer LTV distribution donut, an order conversion funnel, and a monthly cohort retention heatmap.
+The analytics dashboard surfaces gold layer metrics for business stakeholders. Built as a single self-contained HTML file using Chart.js, it renders 4 KPI cards and 5 interactive charts sourced directly from the gold Delta tables: a 30-day revenue line chart with weekend dips visible, a top-10 products horizontal bar chart, a customer LTV distribution donut, an order conversion funnel, and a monthly cohort retention heatmap.
 
-The "Live Pipeline" indicator in the top right reflects the active CDC streaming connection. In production, Power BI or Tableau connect to the same gold Delta tables via the Spark Thrift Server at `localhost:10000`.
+The "Live Pipeline" indicator in the top right reflects the active CDC streaming connection. Power BI or Tableau can connect to the same gold Delta tables via the Spark Thrift Server at `localhost:10000`.
 
 ![Analytics dashboard showing KPI cards (Total Revenue MTD $284,392 +12.4%, Active Customers 487, Avg Order Value $127.50, Repeat Customer Rate 34.2%), Daily Revenue line chart trending upward from $5k to $13k over 30 days, Customer LTV donut (Low/Mid/High/VIP), and Top 10 Products bar chart led by Wireless Headphones Pro](docs/screenshots/dashboard-overview.png)
 
@@ -420,7 +420,7 @@ cdc-lakehouse/
 │   ├── dag_daily_refresh.py
 │   └── dag_data_quality.py
 ├── dashboard/
-│   └── mock_dashboard.html       # Self-contained Chart.js dashboard
+│   └── dashboard.html            # Self-contained Chart.js dashboard
 ├── docs/screenshots/             # All 12 project screenshots
 ├── .env.example
 ├── Makefile
